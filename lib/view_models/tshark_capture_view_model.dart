@@ -985,8 +985,11 @@ class TSharkCaptureViewModel extends ChangeNotifier {
                 TSharkService.isPermissionError(lastErr) &&
                 _capturePermission?.state == CapturePermissionState.denied) {
               final remediation = _capturePermission?.remediationCommand;
+              final steps = _capturePermission?.remediationSteps ?? const [];
               if (remediation != null && remediation.isNotEmpty) {
                 message = '$message (Run: $remediation)';
+              } else if (steps.isNotEmpty) {
+                message = '$message (${steps.join(' ')})';
               }
             }
             _errorMessage = message;

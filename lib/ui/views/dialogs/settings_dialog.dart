@@ -282,6 +282,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
                                   color: AppTheme.accentCyan,
                                 ),
                               ),
+                            ] else if (widget
+                                    .viewModel
+                                    .capturePermission!
+                                    .state ==
+                                CapturePermissionState.denied &&
+                                widget
+                                    .viewModel
+                                    .capturePermission!
+                                    .remediationSteps
+                                    .isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.viewModel.capturePermission!.remediationSteps
+                                    .join(' '),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
                             ],
                           ],
                         ],

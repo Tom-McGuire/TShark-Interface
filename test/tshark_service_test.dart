@@ -352,6 +352,49 @@ Some random debug log from tshark
           isTrue,
         );
       });
+
+      test('surfaces denied Windows Npcap AdminOnly diagnostics when non-elevated', () async {
+        final locator = CaptureBinaryLocator(
+          isWindows: true,
+          isLinux: false,
+          isMacOS: false,
+          environment: const {'SystemRoot': r'C:\Windows'},
+          fileExists: (path) =>
+              path == r'C:\Program Files\Wireshark\tshark.exe' ||
+              path == r'C:\Windows\System32\Npcap\wpcap.dll',
+          processRunner: (exe, args) async {
+            if (args.contains('npcap')) {
+              return ProcessResult(0, 0, 'STATE : 4  RUNNING\n', '');
+            }
+            if (args.contains('AdminOnly')) {
+              return ProcessResult(
+                0,
+                0,
+                '    AdminOnly    REG_DWORD    0x1\n',
+                '',
+              );
+            }
+            if (args.contains('/groups')) {
+              return ProcessResult(
+                0,
+                0,
+                'Mandatory Label\\Medium Mandatory Level  S-1-16-8192\n',
+                '',
+              );
+            }
+            return ProcessResult(0, 1, '', '');
+          },
+        );
+
+        final svc = TSharkService(binaryLocator: locator);
+        final perm = await svc.checkCapturePermissions(
+          binaryPath: r'C:\Program Files\Wireshark\tshark.exe',
+        );
+
+        expect(perm.state, equals(CapturePermissionState.denied));
+        expect(perm.canCapture, isFalse);
+        expect(perm.remediationSteps, isNotEmpty);
+      });
     });
   });
 }
