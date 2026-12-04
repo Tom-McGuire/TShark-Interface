@@ -47,11 +47,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   Future<void> _pickDefaultFolder() async {
-    final result = await FilePicker.getDirectoryPath(
+    final resultUri = await FilePicker.pickDirectory(
       dialogTitle: 'Select Default Capture Storage Folder',
     );
-    if (result != null) {
-      _defaultDirController.text = result;
+    if (resultUri != null) {
+      final result = resultUri.isScheme('file')
+          ? resultUri.toFilePath()
+          : resultUri.path;
+      if (result.isNotEmpty) {
+        _defaultDirController.text = result;
+      }
     }
   }
 

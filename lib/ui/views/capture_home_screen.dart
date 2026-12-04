@@ -39,13 +39,18 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
   final GlobalKey _packetDissectionExportKey = GlobalKey();
 
   Future<void> _pickOutputFolder(TSharkCaptureViewModel vm) async {
-    final selected = await FilePicker.getDirectoryPath(
+    final selectedUri = await FilePicker.pickDirectory(
       dialogTitle: 'Select Capture Storage Directory',
       initialDirectory:
           vm.outputDirectory.isNotEmpty ? vm.outputDirectory : null,
     );
-    if (selected != null && selected.isNotEmpty) {
-      vm.setOutputDirectory(selected);
+    if (selectedUri != null) {
+      final selected = selectedUri.isScheme('file')
+          ? selectedUri.toFilePath()
+          : selectedUri.path;
+      if (selected.isNotEmpty) {
+        vm.setOutputDirectory(selected);
+      }
     }
   }
 

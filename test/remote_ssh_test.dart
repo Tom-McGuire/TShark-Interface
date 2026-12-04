@@ -324,5 +324,28 @@ void main() {
       expect(ringCmd, contains('Get-ChildItem'));
       expect(ringCmd, contains('Measure-Object -Property Length -Sum'));
     });
+
+    test('RemoteSshService.testConnection handles malformed SSH private key gracefully under dartssh2 4.x', () async {
+      final tempDir = Directory.systemTemp.createTempSync('tshark_badkey_test_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+
+      final badKey = File('${tempDir.path}/bad_key.pem');
+      badKey.writeAsStringSync('-----BEGIN OPENSSH PRIVATE KEY-----\nnot-valid-base64!!!\n-----END OPENSSH PRIVATE KEY-----\n');
+
+      final service = RemoteSshService();
+      final result = await service.testConnection(
+        RemoteHost(
+          id: 'h_badkey',
+          name: 'Bad Key Host',
+          host: '127.0.0.1',
+          port: 22,
+          username: 'root',
+          privateKeyPath: badKey.path,
+        ),
+      );
+
+      expect(result.success, isFalse);
+      expect(result.errorMessage, contains('SSH connection failed:'));
+    });
   });
 }

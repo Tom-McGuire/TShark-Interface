@@ -368,7 +368,7 @@ class RemoteSshService {
         errorMessage: 'SSH connection failed: $e',
       );
     } finally {
-      client?.close();
+      await client?.disconnect();
     }
   }
 
@@ -390,7 +390,7 @@ class RemoteSshService {
       }
       return TSharkService.parseInterfacesOutput(res.stdout);
     } finally {
-      client?.close();
+      await client?.disconnect();
     }
   }
 
@@ -465,7 +465,7 @@ class RemoteSshService {
         errDetail.isNotEmpty ? errDetail : 'Remote TShark process failed to start.',
       );
     } finally {
-      client?.close();
+      await client?.disconnect();
     }
   }
 
@@ -530,7 +530,7 @@ class RemoteSshService {
         errorMessage: e.toString(),
       );
     } finally {
-      client?.close();
+      await client?.disconnect();
     }
   }
 
@@ -566,7 +566,7 @@ class RemoteSshService {
       debugPrint('stopRemoteCapture error (${host.host}): $e');
       return false;
     } finally {
-      client?.close();
+      await client?.disconnect();
     }
   }
 }
