@@ -15,6 +15,7 @@ import '../models/remote_host.dart';
 import '../services/adapter_matcher.dart';
 import '../services/capture_storage_service.dart';
 import '../services/remote_ssh_service.dart';
+import '../services/suite_handoff_service.dart';
 import '../services/system_service.dart';
 import '../services/tshark_service.dart';
 import '../utils/format_utils.dart';
@@ -24,17 +25,20 @@ class TSharkCaptureViewModel extends ChangeNotifier {
     TSharkService? tsharkService,
     CaptureStorageService? storageService,
     RemoteSshService? remoteSshService,
+    SuiteHandoffService? suiteHandoffService,
     this.initialAdapterConfig,
   })  : _tsharkService = tsharkService ?? TSharkService(),
         _storageService = storageService ?? CaptureStorageService(),
         _remoteSshService =
-            remoteSshService ?? RemoteSshService(tsharkService: tsharkService) {
+            remoteSshService ?? RemoteSshService(tsharkService: tsharkService),
+        _suiteHandoffService = suiteHandoffService ?? SuiteHandoffService() {
     init();
   }
 
   final TSharkService _tsharkService;
   final CaptureStorageService _storageService;
   final RemoteSshService _remoteSshService;
+  final SuiteHandoffService _suiteHandoffService;
   final LaunchAdapterConfig? initialAdapterConfig;
   bool _hasAppliedLaunchAdapterOverride = false;
 
@@ -1268,6 +1272,33 @@ class TSharkCaptureViewModel extends ChangeNotifier {
 
   Future<void> openHistoryItemInWireshark(CaptureHistoryItem item) async {
     await SystemService.openInWireshark(item.filePath);
+  }
+
+  Future<HandoffResult> openHistoryItemInSuiteApp(
+    CaptureHistoryItem item,
+    SuiteHandoffTarget target,
+  ) async {
+    if (item.isRemote) {
+      final result = HandoffResult(
+        success: false,
+        message:
+            'Direct handoff to ${target.displayName} is only available for local capture files.',
+      );
+      _errorMessage = result.message;
+      notifyListeners();
+      return result;
+    }
+
+    final result = await _suiteHandoffService.openCapture(target, item.filePath);
+    if (result.success) {
+      _errorMessage = null;
+      _statusMessage = result.message;
+    } else {
+      _statusMessage = null;
+      _errorMessage = result.message;
+    }
+    notifyListeners();
+    return result;
   }
 
   Future<void> removeHistoryItem(CaptureHistoryItem item) async {

@@ -1,9 +1,12 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:tshark_interface/models/active_capture_session.dart';
+import 'package:tshark_interface/models/capture_history_item.dart';
 import 'package:tshark_interface/models/capture_preset.dart';
 import 'package:tshark_interface/models/remote_host.dart';
+import 'package:tshark_interface/services/suite_handoff_service.dart';
 import 'package:tshark_interface/services/system_service.dart';
 import 'package:tshark_interface/ui/theme/app_theme.dart';
 import 'package:tshark_interface/ui/widgets/guided_tour_overlay.dart';
@@ -30,6 +33,10 @@ class CaptureHomeScreen extends StatefulWidget {
 }
 
 class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
+  static final Uri _userManualUri = Uri.parse(
+    'https://github.com/Tom-McGuire/TShark-Interface/blob/main/USER_MANUAL.pdf',
+  );
+
   // Spotlight Tour Keys & State
   bool _isTourActive = false;
   final GlobalKey _zone2TargetInterfaceKey = GlobalKey();
@@ -205,6 +212,47 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
     );
   }
 
+  Future<void> _handleSuiteHandoff(
+    TSharkCaptureViewModel vm,
+    CaptureHistoryItem item,
+    SuiteHandoffTarget target,
+  ) async {
+    final result = await vm.openHistoryItemInSuiteApp(item, target);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.message),
+        backgroundColor: result.success ? null : AppTheme.accentRed,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<void> _openUserManual() async {
+    try {
+      final launched = await launchUrl(
+        _userManualUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open User Manual: $_userManualUri'),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open User Manual: $e'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
   void _handleExportSelection(String value, TSharkCaptureViewModel vm) {
     if (value == 'open_folder') {
       vm.openActiveDirectory();
@@ -216,6 +264,8 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
           duration: Duration(seconds: 2),
         ),
       );
+    } else if (value == 'user_manual') {
+      _openUserManual();
     }
   }
 
@@ -242,6 +292,7 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
                 onClearSettings: () => _clearCaptureSettings(vm),
                 onExportSelected: (val) => _handleExportSelection(val, vm),
                 onOpenSettings: () => _openSettings(context, vm),
+                onOpenUserManual: _openUserManual,
               ),
               Expanded(
                 child: SingleChildScrollView(
@@ -558,6 +609,16 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
                   history: vm.history,
                   onOpenFolder: (item) => vm.openHistoryItemFolder(item),
                   onOpenWireshark: (item) => vm.openHistoryItemInWireshark(item),
+                  onOpenPacketInspector: (item) => _handleSuiteHandoff(
+                    vm,
+                    item,
+                    SuiteHandoffTarget.packetInspector,
+                  ),
+                  onOpenSocketScout: (item) => _handleSuiteHandoff(
+                    vm,
+                    item,
+                    SuiteHandoffTarget.socketScout,
+                  ),
                   onRemove: (item) => vm.removeHistoryItem(item),
                   onCopyPath: (item) {
                     SystemService.copyToClipboard(item.filePath);

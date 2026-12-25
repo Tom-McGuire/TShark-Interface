@@ -101,7 +101,10 @@ class _StorageAndRecoveryCardState extends State<StorageAndRecoveryCard> {
                 dropdownColor: AppTheme.surfaceElevated,
                 iconEnabledColor: AppTheme.textSecondary,
                 iconDisabledColor: AppTheme.textMuted,
-                style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 12,
+                      color: AppTheme.textPrimary,
+                    ),
                 items: const [
                   DropdownMenuItem(
                     value: 0,
@@ -238,7 +241,10 @@ class _StorageAndRecoveryCardState extends State<StorageAndRecoveryCard> {
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
                     'Timestamp Subfolder',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 12,
+                      color: AppTheme.textPrimary,
+                    ),
                   ),
                   value: vm.createSubfolder,
                   onChanged: vm.isCapturing
@@ -273,7 +279,10 @@ class _StorageAndRecoveryCardState extends State<StorageAndRecoveryCard> {
             dropdownColor: AppTheme.surfaceElevated,
             iconEnabledColor: AppTheme.textSecondary,
             iconDisabledColor: AppTheme.textMuted,
-            style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 12,
+                  color: AppTheme.textPrimary,
+                ),
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.settings_backup_restore, size: 18),
             ),
@@ -283,7 +292,10 @@ class _StorageAndRecoveryCardState extends State<StorageAndRecoveryCard> {
                 child: Text(
                   '${policy.label} — ${policy.description}',
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 12,
+                      color: AppTheme.textPrimary,
+                    ),
                 ),
               );
             }).toList(),

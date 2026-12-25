@@ -17,6 +17,7 @@ class TopControlBar extends StatelessWidget {
     required this.onClearSettings,
     required this.onExportSelected,
     required this.onOpenSettings,
+    this.onOpenUserManual,
   });
 
   final TSharkCaptureViewModel vm;
@@ -28,6 +29,7 @@ class TopControlBar extends StatelessWidget {
   final VoidCallback onClearSettings;
   final ValueChanged<String> onExportSelected;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onOpenUserManual;
 
   @override
   Widget build(BuildContext context) {
@@ -111,10 +113,13 @@ class TopControlBar extends StatelessWidget {
                                   value: vm.selectedRemoteHost?.id,
                                   isDense: true,
                                   dropdownColor: AppTheme.surfaceElevated,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: AppTheme.textPrimary,
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        fontSize: 11,
+                                        color: AppTheme.textPrimary,
+                                      ),
                                   icon: Icon(
                                     Icons.arrow_drop_down,
                                     size: 16,
@@ -234,10 +239,13 @@ class TopControlBar extends StatelessWidget {
                                       color: AppTheme.textSecondary,
                                     ),
                                   ),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: AppTheme.textPrimary,
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        fontSize: 11,
+                                        color: AppTheme.textPrimary,
+                                      ),
                                   icon: Icon(
                                     Icons.arrow_drop_down,
                                     size: 16,
@@ -484,6 +492,20 @@ class TopControlBar extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem<String>(
+                              value: 'user_manual',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.help_outline, size: 16),
+                                  SizedBox(width: 10),
+                                  Text(
+                                    'User Manual (PDF)',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -505,10 +527,13 @@ class TopControlBar extends StatelessWidget {
                                 const SizedBox(width: 6),
                                 Text(
                                   'Export',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: AppTheme.textPrimary,
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        fontSize: 11,
+                                        color: AppTheme.textPrimary,
+                                      ),
                                 ),
                                 Icon(
                                   Icons.arrow_drop_down,
@@ -520,6 +545,13 @@ class TopControlBar extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
+
+                        if (onOpenUserManual != null)
+                          IconButton(
+                            icon: const Icon(Icons.help_outline, size: 18),
+                            tooltip: 'User Manual (PDF)',
+                            onPressed: onOpenUserManual,
+                          ),
 
                         IconButton(
                           icon: const Icon(Icons.settings_outlined, size: 18),

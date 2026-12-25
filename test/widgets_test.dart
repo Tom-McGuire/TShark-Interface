@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:tshark_interface/models/active_capture_session.dart';
 import 'package:tshark_interface/models/capture_config.dart';
 import 'package:tshark_interface/models/capture_history_item.dart';
 import 'package:tshark_interface/models/capture_preset.dart';
 import 'package:tshark_interface/services/capture_storage_service.dart';
+import 'package:tshark_interface/ui/theme/app_theme.dart';
+import 'package:tshark_interface/ui/views/capture_home_screen.dart';
 import 'package:tshark_interface/ui/views/dialogs/remote_host_dialog.dart';
 import 'package:tshark_interface/ui/views/dialogs/settings_dialog.dart';
 import 'package:tshark_interface/ui/views/widgets/active_capture_banner.dart';
@@ -544,5 +547,85 @@ void main() {
       expect(dropdown.initialValue, equals(RecoveryPolicy.auto));
       expect(find.textContaining('Auto-Restart on Boot'), findsOneWidget);
     });
+
+    testWidgets(
+      'CaptureHistoryCard exposes Packet Inspector and Socket Scout handoff actions for local items',
+      (tester) async {
+        setDesktopView(tester);
+        CaptureHistoryItem? inspectorItem;
+        CaptureHistoryItem? socketScoutItem;
+
+        final localItem = CaptureHistoryItem(
+          filePath: '/local/captures/test.pcapng',
+          fileName: 'test.pcapng',
+          timestamp: DateTime(2026, 11, 19, 10, 0),
+          fileSizeBytes: 2048,
+          interfaceName: 'eth0',
+        );
+
+        await tester.pumpWidget(
+          createTestApp(
+            CaptureHistoryCard(
+              history: [localItem],
+              onOpenFolder: (_) {},
+              onOpenWireshark: (_) {},
+              onOpenPacketInspector: (item) => inspectorItem = item,
+              onOpenSocketScout: (item) => socketScoutItem = item,
+              onRemove: (_) {},
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byTooltip('Open in Packet Inspector'), findsOneWidget);
+        expect(find.byTooltip('Inspect L2 in Socket Scout'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Open in Packet Inspector'));
+        await tester.pump();
+        expect(inspectorItem?.fileName, 'test.pcapng');
+
+        await tester.tap(find.byTooltip('Inspect L2 in Socket Scout'));
+        await tester.pump();
+        expect(socketScoutItem?.fileName, 'test.pcapng');
+      },
+    );
+
+    testWidgets(
+      'CaptureHomeScreen TopControlBar renders User Manual (PDF) help icon',
+      (tester) async {
+        setDesktopView(tester);
+        late Directory tempDir;
+        late TSharkCaptureViewModel vm;
+        await tester.runAsync(() async {
+          tempDir = Directory.systemTemp.createTempSync('help_btn_test_');
+          final storage = CaptureStorageService(baseDirectory: tempDir);
+          await storage.saveDefaultOutputDirectory(tempDir.path);
+          vm = TSharkCaptureViewModel(storageService: storage);
+          while (vm.isLoading) {
+            await Future.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        addTearDown(() async {
+          vm.dispose();
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          try {
+            tempDir.deleteSync(recursive: true);
+          } catch (_) {}
+        });
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<TSharkCaptureViewModel>.value(
+            value: vm,
+            child: MaterialApp(
+              theme: AppTheme.darkTheme(),
+              home: const CaptureHomeScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byTooltip('User Manual (PDF)'), findsOneWidget);
+      },
+    );
   });
 }

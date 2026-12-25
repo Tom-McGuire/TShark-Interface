@@ -10,6 +10,8 @@ class CaptureHistoryCard extends StatelessWidget {
     required this.history,
     required this.onOpenFolder,
     required this.onOpenWireshark,
+    this.onOpenPacketInspector,
+    this.onOpenSocketScout,
     required this.onRemove,
     this.onCopyPath,
     this.onLoadDemo,
@@ -18,6 +20,8 @@ class CaptureHistoryCard extends StatelessWidget {
   final List<CaptureHistoryItem> history;
   final ValueChanged<CaptureHistoryItem> onOpenFolder;
   final ValueChanged<CaptureHistoryItem> onOpenWireshark;
+  final ValueChanged<CaptureHistoryItem>? onOpenPacketInspector;
+  final ValueChanged<CaptureHistoryItem>? onOpenSocketScout;
   final ValueChanged<CaptureHistoryItem> onRemove;
   final ValueChanged<CaptureHistoryItem>? onCopyPath;
   final VoidCallback? onLoadDemo;
@@ -119,6 +123,26 @@ class CaptureHistoryCard extends StatelessWidget {
                       },
                     )
                   else ...[
+                    if (onOpenPacketInspector != null)
+                      IconButton(
+                        icon: Icon(
+                          Icons.troubleshoot,
+                          size: 16,
+                          color: AppTheme.accentEmerald,
+                        ),
+                        tooltip: 'Open in Packet Inspector',
+                        onPressed: () => onOpenPacketInspector!(item),
+                      ),
+                    if (onOpenSocketScout != null)
+                      IconButton(
+                        icon: Icon(
+                          Icons.settings_ethernet,
+                          size: 16,
+                          color: AppTheme.accentAmber,
+                        ),
+                        tooltip: 'Inspect L2 in Socket Scout',
+                        onPressed: () => onOpenSocketScout!(item),
+                      ),
                     IconButton(
                       icon: Icon(
                         Icons.folder_open,
