@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'package:network_suite_shared/network_suite_shared_core.dart'
+    show SuitePaths;
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../models/active_capture_session.dart';
 import '../models/capture_config.dart';
 import '../models/capture_history_item.dart';
@@ -11,10 +11,18 @@ import '../models/capture_preset.dart';
 import '../models/remote_host.dart';
 
 class CaptureStorageService {
-  CaptureStorageService({this.baseDirectory});
+  CaptureStorageService({
+    this.baseDirectory,
+    void Function(String message)? log,
+  }) : _logger = log;
 
   final Directory? baseDirectory;
+  final void Function(String message)? _logger;
   Future<void> _prefLock = Future.value();
+
+  void _emitLog(String message) {
+    _logger?.call(message);
+  }
 
   Future<Directory> _getStorageDir() async {
     if (baseDirectory != null) {
@@ -24,14 +32,13 @@ class CaptureStorageService {
       return baseDirectory!;
     }
     try {
-      final dir = await getApplicationSupportDirectory();
-      final appDir = Directory(p.join(dir.path, 'TSharkInterface'));
+      final appDir = Directory(SuitePaths.appDataDir('tshark-interface'));
       if (!appDir.existsSync()) {
         appDir.createSync(recursive: true);
       }
       return appDir;
     } catch (e, st) {
-      debugPrint('Error getting app support directory: $e\n$st');
+      _emitLog('Error getting app support directory: $e\n$st');
       final fallback = Directory('./.tshark_interface');
       if (!fallback.existsSync()) {
         fallback.createSync(recursive: true);
@@ -71,7 +78,7 @@ class CaptureStorageService {
       }
       await tempFile.rename(file.path);
     } catch (e, st) {
-      debugPrint('Atomic rename failed ($e), falling back to direct write\n$st');
+      _emitLog('Atomic rename failed ($e), falling back to direct write\n$st');
       await file.writeAsString(jsonStr, flush: true);
       if (restrictPermissions) {
         await _restrictFilePermissions(file);
@@ -92,7 +99,7 @@ class CaptureStorageService {
         final result = await op();
         completer.complete(result);
       } catch (e, st) {
-        debugPrint('Preference operation error: $e\n$st');
+        _emitLog('Preference operation error: $e\n$st');
         completer.completeError(e, st);
       }
     });
@@ -116,7 +123,7 @@ class CaptureStorageService {
         }
       }
     } catch (e, st) {
-      debugPrint('Failed to load active session: $e\n$st');
+      _emitLog('Failed to load active session: $e\n$st');
     }
     return null;
   }
@@ -128,7 +135,7 @@ class CaptureStorageService {
         await file.delete();
       }
     } catch (e, st) {
-      debugPrint('Failed to clear active session: $e\n$st');
+      _emitLog('Failed to clear active session: $e\n$st');
     }
   }
 
@@ -143,7 +150,7 @@ class CaptureStorageService {
         }
       }
     } catch (e, st) {
-      debugPrint('Failed to load preferences: $e\n$st');
+      _emitLog('Failed to load preferences: $e\n$st');
     }
     return {};
   }
@@ -153,7 +160,7 @@ class CaptureStorageService {
       final file = await _getFile('preferences.json');
       await _safeWriteJson(file, prefs);
     } catch (e, st) {
-      debugPrint('Failed to save preferences: $e\n$st');
+      _emitLog('Failed to save preferences: $e\n$st');
     }
   }
 
@@ -186,28 +193,28 @@ class CaptureStorageService {
         }
       }
 
-      final docs = await getApplicationDocumentsDirectory();
-      // If Documents path contains OneDrive, avoid saving captures there
-      if (docs.path.toLowerCase().contains('onedrive')) {
-        final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
-        if (home != null && home.isNotEmpty) {
-          final safeDir = p.join(home, 'TSharkCaptures');
-          final dir = Directory(safeDir);
-          if (!dir.existsSync()) {
-            dir.createSync(recursive: true);
-          }
-          return safeDir;
+      final home =
+          Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+      if (home != null && home.isNotEmpty) {
+        final safeDir = p.join(home, 'TSharkCaptures');
+        final dir = Directory(safeDir);
+        if (!dir.existsSync()) {
+          dir.createSync(recursive: true);
         }
+        return safeDir;
       }
 
-      final defaultCaptures = p.join(docs.path, 'TSharkCaptures');
+      final defaultCaptures = p.join(
+        SuitePaths.appDataDir('tshark-interface'),
+        'captures',
+      );
       final dir = Directory(defaultCaptures);
       if (!dir.existsSync()) {
         dir.createSync(recursive: true);
       }
       return defaultCaptures;
     } catch (e, st) {
-      debugPrint('Error resolving default output directory: $e\n$st');
+      _emitLog('Error resolving default output directory: $e\n$st');
       return p.join(Directory.current.path, 'captures');
     }
   }
@@ -285,7 +292,7 @@ class CaptureStorageService {
         }
       }
     } catch (e, st) {
-      debugPrint('Failed to load history: $e\n$st');
+      _emitLog('Failed to load history: $e\n$st');
     }
     return [];
   }
@@ -305,7 +312,7 @@ class CaptureStorageService {
         current.map((e) => e.toJson()).toList(),
       );
     } catch (e, st) {
-      debugPrint('Failed to add history item: $e\n$st');
+      _emitLog('Failed to add history item: $e\n$st');
     }
   }
 
@@ -319,7 +326,7 @@ class CaptureStorageService {
         current.map((e) => e.toJson()).toList(),
       );
     } catch (e, st) {
-      debugPrint('Failed to remove history item: $e\n$st');
+      _emitLog('Failed to remove history item: $e\n$st');
     }
   }
 
@@ -337,7 +344,7 @@ class CaptureStorageService {
         }
       }
     } catch (e, st) {
-      debugPrint('Failed to load custom presets: $e\n$st');
+      _emitLog('Failed to load custom presets: $e\n$st');
     }
     return [];
   }
@@ -356,7 +363,7 @@ class CaptureStorageService {
         }
       }
     } catch (e, st) {
-      debugPrint('Failed to load remote hosts: $e\n$st');
+      _emitLog('Failed to load remote hosts: $e\n$st');
     }
     return [];
   }
@@ -377,7 +384,7 @@ class CaptureStorageService {
         restrictPermissions: true,
       );
     } catch (e, st) {
-      debugPrint('Failed to save remote host: $e\n$st');
+      _emitLog('Failed to save remote host: $e\n$st');
     }
   }
 
@@ -392,7 +399,7 @@ class CaptureStorageService {
         restrictPermissions: true,
       );
     } catch (e, st) {
-      debugPrint('Failed to delete remote host: $e\n$st');
+      _emitLog('Failed to delete remote host: $e\n$st');
     }
   }
 
@@ -410,7 +417,7 @@ class CaptureStorageService {
         }
       }
     } catch (e, st) {
-      debugPrint('Failed to load remote sessions: $e\n$st');
+      _emitLog('Failed to load remote sessions: $e\n$st');
     }
     return [];
   }
@@ -428,7 +435,7 @@ class CaptureStorageService {
         current.map((e) => e.toJson()).toList(),
       );
     } catch (e, st) {
-      debugPrint('Failed to save remote session: $e\n$st');
+      _emitLog('Failed to save remote session: $e\n$st');
     }
   }
 
@@ -442,7 +449,7 @@ class CaptureStorageService {
         current.map((e) => e.toJson()).toList(),
       );
     } catch (e, st) {
-      debugPrint('Failed to remove remote session: $e\n$st');
+      _emitLog('Failed to remove remote session: $e\n$st');
     }
   }
 }

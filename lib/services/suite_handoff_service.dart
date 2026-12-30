@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-import 'package:network_suite_shared/network_suite_shared.dart'
-    show SharedDeviceDatabase;
+import 'package:network_suite_shared/network_suite_shared_core.dart'
+    show SuiteControlPorts, SuitePaths;
 import 'package:path/path.dart' as p;
 
 import 'system_service.dart';
@@ -14,7 +13,7 @@ enum SuiteHandoffTarget {
     displayName: 'Packet Inspector',
     registryIds: ['packet-scout', 'packet-inspector'],
     executableNames: ['packet_scout', 'packet_inspector'],
-    ipcPort: 44106,
+    ipcPort: SuiteControlPorts.packetScout,
   ),
   socketScout(
     displayName: 'Socket Scout',
@@ -68,21 +67,24 @@ class SuiteHandoffService {
     ProcessStarterFn? processStarter,
     PathExistsFn? fileExistsFn,
     PathExistsFn? directoryExistsFn,
+    void Function(String message)? log,
   })  : _customRegistryBaseDir = registryBaseDir,
         _ipcSender = ipcSender ?? _defaultSendOpenPcapIpc,
         _processStarter = processStarter ?? _defaultStartProcess,
         _fileExists = fileExistsFn ?? ((path) => File(path).existsSync()),
         _directoryExists =
-            directoryExistsFn ?? ((path) => Directory(path).existsSync());
+            directoryExistsFn ?? ((path) => Directory(path).existsSync()),
+        _logger = log;
 
   final String? _customRegistryBaseDir;
   final IpcSenderFn _ipcSender;
   final ProcessStarterFn _processStarter;
   final PathExistsFn _fileExists;
   final PathExistsFn _directoryExists;
+  final void Function(String message)? _logger;
 
   String get registryBaseDir =>
-      _customRegistryBaseDir ?? SharedDeviceDatabase.getDefaultDirectoryPath();
+      _customRegistryBaseDir ?? SuitePaths.rootDataDir();
 
   String get registryFilePath => p.join(registryBaseDir, 'installed_apps.json');
 
@@ -118,7 +120,7 @@ class SuiteHandoffService {
           }
         }
       } catch (e) {
-        debugPrint('SuiteHandoffService: failed to read registry: $e');
+        _logger?.call('SuiteHandoffService: failed to read registry: $e');
       }
     }
 
@@ -172,7 +174,7 @@ class SuiteHandoffService {
           );
         }
       } catch (e) {
-        debugPrint('SuiteHandoffService: IPC attempt failed: $e');
+        _logger?.call('SuiteHandoffService: IPC attempt failed: $e');
       }
     }
 

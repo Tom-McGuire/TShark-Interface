@@ -74,6 +74,7 @@ class CaptureConfig {
     this.mode = CaptureMode.manual,
     this.durationMinutes = 10,
     this.durationHours = 0,
+    this.durationSeconds,
     this.ringRotateMinutes = 10,
     this.ringRotateFilesizeMb = 100,
     this.ringFilesCount = 5,
@@ -94,6 +95,7 @@ class CaptureConfig {
   // Timed mode
   final int durationMinutes;
   final int durationHours;
+  final int? durationSeconds;
 
   // Ring buffer mode
   final int ringRotateMinutes;
@@ -112,7 +114,10 @@ class CaptureConfig {
   // Reboot / crash recovery policy
   final RecoveryPolicy recoveryPolicy;
 
-  int get totalTimedSeconds => (durationHours * 3600) + (durationMinutes * 60);
+  int get totalTimedSeconds =>
+      (durationSeconds != null && durationSeconds! > 0)
+          ? durationSeconds!
+          : (durationHours * 3600) + (durationMinutes * 60);
 
   CaptureConfig copyWith({
     CaptureInterface? interface,
@@ -122,6 +127,7 @@ class CaptureConfig {
     CaptureMode? mode,
     int? durationMinutes,
     int? durationHours,
+    int? durationSeconds,
     int? ringRotateMinutes,
     int? ringRotateFilesizeMb,
     int? ringFilesCount,
@@ -140,6 +146,7 @@ class CaptureConfig {
       mode: mode ?? this.mode,
       durationMinutes: durationMinutes ?? this.durationMinutes,
       durationHours: durationHours ?? this.durationHours,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
       ringRotateMinutes: ringRotateMinutes ?? this.ringRotateMinutes,
       ringRotateFilesizeMb: ringRotateFilesizeMb ?? this.ringRotateFilesizeMb,
       ringFilesCount: ringFilesCount ?? this.ringFilesCount,
@@ -160,6 +167,7 @@ class CaptureConfig {
         'mode': mode.name,
         'durationMinutes': durationMinutes,
         'durationHours': durationHours,
+        if (durationSeconds != null) 'durationSeconds': durationSeconds,
         'ringRotateMinutes': ringRotateMinutes,
         'ringRotateFilesizeMb': ringRotateFilesizeMb,
         'ringFilesCount': ringFilesCount,
@@ -185,6 +193,7 @@ class CaptureConfig {
       ),
       durationMinutes: json['durationMinutes'] as int? ?? 10,
       durationHours: json['durationHours'] as int? ?? 0,
+      durationSeconds: json['durationSeconds'] as int?,
       ringRotateMinutes: json['ringRotateMinutes'] as int? ?? 10,
       ringRotateFilesizeMb: json['ringRotateFilesizeMb'] as int? ?? 100,
       ringFilesCount: json['ringFilesCount'] as int? ?? 5,

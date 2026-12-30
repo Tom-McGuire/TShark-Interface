@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:tshark_interface/models/capture_history_item.dart';
-import 'package:tshark_interface/services/system_service.dart';
+import 'package:tshark_interface/ui/utils/clipboard_helper.dart';
 import 'package:tshark_interface/ui/theme/app_theme.dart';
 
 class CaptureHistoryCard extends StatelessWidget {
@@ -118,7 +118,7 @@ class CaptureHistoryCard extends StatelessWidget {
                         if (onCopyPath != null) {
                           onCopyPath!(item);
                         } else {
-                          SystemService.copyToClipboard(item.filePath);
+                          ClipboardHelper.copy(item.filePath);
                         }
                       },
                     )

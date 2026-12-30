@@ -13,6 +13,10 @@ on:
   push:
     tags:
       - 'v*' # Triggers on any tag starting with 'v' (e.g. v1.0.0, v1.2.3)
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   build:
@@ -69,6 +73,11 @@ jobs:
         shell: pwsh
         run: |
           flutter build windows --release
+          dart build cli --target=bin/tshark_interface_cli.dart -o build/cli_windows
+          Copy-Item -Path build/cli_windows/bundle/bin/* -Destination build/windows/x64/runner/Release/ -Force
+          Copy-Item -Path build/cli_windows/bundle/lib/* -Destination build/windows/x64/runner/Release/ -Force
+          & build\windows\x64\runner\Release\tshark_interface_cli.exe version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath "${{ github.event.repository.name }}_windows_x64.zip"
 
       # Step 5b: Build & Package Linux (x64 Tarball)
@@ -76,6 +85,13 @@ jobs:
         if: matrix.target == 'linux'
         run: |
           flutter build linux --release
+          dart build cli --target=bin/tshark_interface_cli.dart -o build/cli_linux
+          mkdir -p build/linux/x64/release/bundle/bin
+          cp build/cli_linux/bundle/bin/tshark_interface_cli build/linux/x64/release/bundle/bin/tshark_interface_cli
+          cp -n build/cli_linux/bundle/lib/* build/linux/x64/release/bundle/lib/ || true
+          ln -sf bin/tshark_interface_cli build/linux/x64/release/bundle/tshark_interface_cli
+          ./build/linux/x64/release/bundle/bin/tshark_interface_cli version
+          ./build/linux/x64/release/bundle/tshark_interface_cli version
           cp assets/icons/app_icon.png build/linux/x64/release/bundle/tshark_interface.png
           cat <<'EOF' > build/linux/x64/release/bundle/io.github.tommcguire.tshark_interface.desktop
           [Desktop Entry]
@@ -96,8 +112,15 @@ jobs:
         if: matrix.target == 'macos'
         run: |
           flutter build macos --release
+          dart build cli --target=bin/tshark_interface_cli.dart -o build/cli_macos
+          mkdir -p build/macos/Build/Products/Release/cli/bin build/macos/Build/Products/Release/cli/lib
+          cp build/cli_macos/bundle/bin/tshark_interface_cli build/macos/Build/Products/Release/cli/bin/tshark_interface_cli
+          cp build/cli_macos/bundle/lib/* build/macos/Build/Products/Release/cli/lib/
+          ln -sf cli/bin/tshark_interface_cli build/macos/Build/Products/Release/tshark_interface_cli
+          ./build/macos/Build/Products/Release/cli/bin/tshark_interface_cli version
+          ./build/macos/Build/Products/Release/tshark_interface_cli version
           cd build/macos/Build/Products/Release
-          zip -r "$GITHUB_WORKSPACE/${{ github.event.repository.name }}_macos.zip" *.app
+          zip -r --symlinks "$GITHUB_WORKSPACE/${{ github.event.repository.name }}_macos.zip" *.app cli tshark_interface_cli
 
       # Step 6: Stash the archive as a temporary workflow artifact
       - name: Stash build asset
@@ -129,3 +152,8 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+          body: |
+            ### Note on Windows / macOS Security Prompts
+            These tools are free and independent projects and are not yet code-signed with expensive commercial certificates:
+            - **Windows**: If SmartScreen appears, click "More info" → "Run anyway".
+            - **macOS**: Right-click the `.app` file, select Open, and confirm the prompt (or run `xattr -c <AppName>.app` in Terminal).

@@ -1,96 +1,87 @@
-# T-Shark Interface
+# T-Shark Interface — Headless TShark GUI for Windows, Linux & macOS
 
-A dedicated, lightweight Desktop GUI for headless **T-Shark (Wireshark)** packet capturing.
+Chasing an intermittent network fault often means leaving a 24/7 rolling packet capture running locally or on a remote SSH host—without filling a drive, breaking your SSH session with a traffic feedback loop, or having to memorize `tshark` ring-buffer flags and Windows `\Device\NPF_{GUID}` adapter names. **T-Shark Interface** is a dedicated **headless tshark GUI for Windows, Linux, and macOS** that lets you **run a rolling ring buffer capture with Wireshark (`tshark`)** or launch a detached **remote SSH packet capture** in a few clicks, while showing the exact generated CLI command in real time.
 
-Designed to give network engineers, developers, and sysadmins full control over background captures without needing to memorize complicated command-line syntax.
+![T-Shark Interface showing the interface picker, one-click capture presets, and live CLI Command Studio](docs/images/tshark-interface-capture.png)
+
+> **User Manual:** Read the full illustrated guide in [**`USER_MANUAL.pdf`**](USER_MANUAL.pdf).
+
+---
+
+## Download & Install
+
+- **Recommended — All-in-One Suite Installer:** Install and auto-update T-Shark Interface alongside the rest of the Network Suite using [**Scout Launcher**](https://github.com/Tom-McGuire/Net-App-Launcher) ([**Download Scout Launcher Releases**](https://github.com/Tom-McGuire/Net-App-Launcher/releases)).
+- **Standalone Downloads:** Grab the latest portable archive for Windows (`x64`), Linux (`x64`), or macOS directly from [**TShark-Interface Releases**](https://github.com/Tom-McGuire/TShark-Interface/releases).
+
+---
+
+## Dependencies & Capture Permissions
+
+T-Shark Interface drives Wireshark's official `tshark` engine under the hood:
+
+- **Windows:** Install **Wireshark (`tshark`) + Npcap** (required for local packet capture):
+  ```powershell
+  winget install -e --id WiresharkFoundation.Wireshark
+  ```
+- **Linux:** Install `tshark` via your package manager (e.g. `sudo apt install tshark`) and grant non-root capture privileges (`sudo dpkg-reconfigure wireshark-common` / `wireshark` group or `setcap cap_net_raw,cap_net_admin=eip /usr/bin/dumpcap`).
+- **macOS:** Install Wireshark (`brew install --cask wireshark`) with **ChmodBPF** enabled.
+- **Remote SSH Captures:** `tshark` must be installed on the target remote host (Linux/Unix or Windows OpenSSH). Local `tshark` is not required when capturing exclusively on remote SSH hosts.
+
+### Security & Reliability Notes
+
+- **Standard User Privileges:** Running T-Shark Interface as a standard user is recommended. Modern Npcap on Windows, `wireshark` group / `setcap` on Linux, and ChmodBPF on macOS allow non-elevated packet captures without running the GUI as Administrator/root.
+- **Cloud-Leak Prevention:** By default, local captures are saved to local application data (`%LOCALAPPDATA%\TSharkCaptures` on Windows) rather than your Documents folder so sensitive PCAPNG traffic is never silently synced to OneDrive, Dropbox, or iCloud.
+- **Path Sanitization & Pipe-Stall Protection:** Capture prefixes are sanitized against path traversal and NTFS alternate data streams, and all sessions run in quiet mode (`-q`) with asynchronous stdout/stderr draining to prevent pipe deadlocks under high throughput.
+
+### Note on Windows / macOS Security Prompts
+
+These tools are free, open-source, independent projects and are not signed with commercial certificates:
+
+- **Windows:** If SmartScreen appears, click **"More info"** → **"Run anyway"**.
+- **macOS:** Right-click the `.app` bundle, select **Open**, and confirm the prompt (or run `xattr -c TShark-Interface.app` in Terminal).
 
 ---
 
 ## Key Features
 
-- **Automatic Engine Detection & Path Validation**: Automatically discovers Wireshark's `tshark.exe` (or custom user-defined path) and validates binary integrity before querying version and available network interfaces.
-- **Remote SSH Capture & Host Management**:
-  - Save and manage remote SSH hosts (Linux/Unix and Windows OpenSSH) with connection testing, OS auto-detection, and live `tshark` status indicators.
-  - Switch between **Local Machine** and any saved **Remote Host** directly in the *Capture Target & Interface* card, dynamically querying remote network adapters via `tshark -D` over SSH.
-  - Launch detached remote captures (`nohup` on Linux, hidden background process on Windows) that continue running even if the local app closes or SSH disconnects.
-  - Automatic session reconnection on startup (`remote_sessions.json`) with one-click **Clear / Forget Session** controls for hosts that were powered off or decommissioned.
-- **Visual Interface Picker**: Choose physical or virtual network adapters (`Wi-Fi`, `Ethernet`, `NPF_Loopback`, `Tailscale`, `eth0`, `ens18`) with hardware names and indexes. Captures bind to persistent adapter device paths (e.g. `\Device\NPF_{GUID}`) so adapter index shifts across reboots or VPN connects never misroute captures.
-- **One-Click Presets**:
-  - *All Traffic*: Full capture with no filters.
-  - *Exclude SSH & RDP*: Automatically drops port 22 and 3389 to prevent feedback loops when capturing on remote hosts.
-  - *Web Traffic*: HTTP (80/8080) and HTTPS (443/8443).
-  - *DNS Resolution*: Port 53 queries and answers.
-  - *DHCP & BootP*: Ports 67 & 68 lease and IP allocation.
-  - *ICMP / Ping*: Ping requests, replies, and network diagnostics.
-  - *Headers Only (96B)*: Truncates payload using Snaplen (`-s 96`) to reduce capture size by up to 90% on high-bandwidth links.
-  - *24/7 Rolling Ring Buffer*: Continuous rolling PCAP rotation with max file limits.
-- **Berkeley Packet Filter (BPF) Syntax Assistant**: Interactive BPF filter builder with cheatsheet examples.
-- **Multiple Capture Modes**:
-  - *Manual Stop*: Runs continuously until stopped.
-  - *Timed Duration*: Auto-stops after specified hours/minutes.
-  - *Rolling Ring Buffer*: Rotates files by time (minutes) or by size (MB), preserving the latest *N* files.
-  - *Packet Count*: Auto-stops after capturing *N* packets.
-- **Reboot & Crash Recovery**:
-  - Automatically detects interrupted sessions if the host was restarted or powered off.
-  - Configurable policy: **Prompt to Resume**, **Auto-Restore (Unattended / Headless)**, or **No Recovery**.
-- **Live Command-Line Studio**:
-  - Shows the exact `tshark` command in real-time as options are configured.
-  - Toggle between **PowerShell** (with `& ` call operator) and **CMD / Bash** syntax.
-  - Detached (headless background) execution switch.
-- **Active Capture Session Manager**:
-  - Glowing live status bar with PID indicator.
-  - Real-time elapsed stopwatch.
-  - Dynamic capture file size monitor (including rolling ring-buffer folders).
-  - Graceful termination: signals process tree to flush packet buffers before clean termination.
-  - Real-time stderr and error diagnostics.
-- **Recent Capture Vault**:
-  - History of previous capture files with size and timestamp.
-  - One-click "Open in Explorer" and "Open in Wireshark" (with extension whitelist verification).
+### Run a Rolling Ring Buffer Capture (Wireshark / `tshark`)
+- **Multiple Capture Modes:** Switch cleanly between **Manual Stop**, **Timed Duration**, **Packet Count Limit**, and **24/7 Rolling Ring Buffer** (rotate by file size in MB or time in minutes, keeping only the latest *N* files so disks never fill up).
+- **Persistent Interface Binding:** Visual interface picker (`Wi-Fi`, `Ethernet`, `NPF_Loopback`, `Tailscale`, `eth0`, `ens18`) binds to stable adapter device paths (e.g. `\Device\NPF_{GUID}`) so VPN connects or reboots never shift captures to the wrong NIC.
+- **Reboot & Crash Recovery:** Detects interrupted captures after an unexpected reboot and applies your chosen policy (**Prompt to Resume**, **Auto-Restore (Unattended / Headless)**, or **Disabled**).
+
+### Remote SSH Packet Capture & Host Manager
+- **Saved SSH Hosts:** Manage Linux/Unix and Windows OpenSSH targets with one-click connection testing, OS auto-detection, and live remote `tshark` version/interface discovery (`tshark -D` over SSH).
+- **Detached Background Execution:** Launches detached captures (`nohup` on Linux, hidden background process on Windows) that keep capturing even if you close the app or your SSH link drops, with automatic session re-attachment on startup (`remote_sessions.json`).
+- **Anti-Feedback-Loop Presets:** One-click **Exclude SSH & RDP** preset (`not port 22 and not port 3389`) prevents remote capture sessions from capturing their own management traffic.
+
+### One-Click Presets & Live CLI Command Studio
+- **Built-In Presets:** *All Traffic*, *Exclude SSH & RDP*, *Web Traffic*, *DNS Resolution*, *DHCP & BootP*, *ICMP / Ping*, *Headers Only (96B Snaplen)*, and *24/7 Rolling Ring Buffer*.
+- **Interactive BPF Filter Assistant:** Syntax helper and cheatsheet for Berkeley Packet Filters.
+- **Live Command-Line Studio:** Displays the exact generated `tshark` (or `ssh ... tshark`) command live as you toggle options, with **PowerShell** (`& ` call operator) vs. **CMD / Bash** formatting and one-click copy.
+- **Active Session Manager & Capture Vault:** Live PID badge, elapsed timer, dynamic file/ring-buffer size monitor, graceful `SIGINT` buffer-flush termination, and direct handoff to **Wireshark**, **Packet Scout**, or **Socket Scout**.
+
+### Headless CLI Worker (`tshark_interface_cli`) & Suite Automation
+- Ships with the pure-Dart `tshark_interface_cli` worker (integrating with `scout tshark ...` and `scout mcp`) for headless interface enumeration (`interfaces`), bounded/ring-buffer local captures (`capture`), remote SSH captures (`remote-capture`), and GUI control (`stop`, `gui status|results|shutdown`).
+- Exposes `SuiteControlServer` on loopback port `44109` for automated suite orchestration and E2E pipelines.
 
 ---
 
-## Security & Reliability Design
-
-- **Privilege Principle**: Running as standard user is recommended. Modern Npcap installations allow non-elevated users in the `npcap` group or standard users to capture packets without requiring Administrator elevation.
-- **Cloud-Leak Prevention**: By default, captures are saved to local app data (`%LOCALAPPDATA%\TSharkCaptures`) rather than the user's Documents folder to prevent sensitive network traffic from automatically syncing to cloud drives (OneDrive, Dropbox, etc.).
-- **Path Sanitization**: Capture file prefixes are strictly sanitized to prevent directory traversal and NTFS alternate data stream manipulation.
-- **Pipe Stall Prevention**: All capture sessions run in quiet mode (`-q`) with asynchronous stdout/stderr stream draining, preventing process deadlock on high-throughput packet streams.
-
----
-
-## Getting Started
+## Development
 
 ### Prerequisites
+- [Wireshark](https://www.wireshark.org/) (`tshark` + `Npcap` on Windows)
+- [Flutter SDK](https://flutter.dev/) (3.13+ / Dart 3.13+)
 
-- [Wireshark](https://www.wireshark.org/) (includes `tshark` and `Npcap`).
-- [Flutter SDK](https://flutter.dev/) (3.13+ / 3.47+).
-
-### Running in Development
-
+### Run, Test & Build
 ```bash
 flutter pub get
-flutter run -d windows
-```
-
-### Running Tests
-
-```bash
+flutter analyze
 flutter test
+
+# Run the desktop GUI
+flutter run -d linux   # or -d windows / -d macos
+
+# Build the pure-Dart CLI worker
+dart build cli --target=bin/tshark_interface_cli.dart -o build/cli
+./build/cli/bundle/bin/tshark_interface_cli version --json
 ```
-
-### Building for Release
-
-```powershell
-flutter build windows --release
-```
-
-The compiled standalone application is generated under `build\windows\x64\runner\Release\`. A portable distribution archive is available in `dist\TShark-Interface-Windows-x64.zip`.
-
----
-
-## Note on Windows / macOS Security Prompts
-
-These tools are free and independent projects and are not yet code-signed with expensive commercial certificates:
-
-- **Windows**: If SmartScreen appears, click **"More info"** → **"Run anyway"**.
-- **macOS**: Right-click the `.app` file, select **Open**, and confirm the prompt (or run `xattr -c <AppName>.app` in Terminal).

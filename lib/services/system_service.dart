@@ -1,10 +1,11 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 class SystemService {
   static const List<String> allowedPcapExtensions = ['.pcap', '.pcapng', '.cap'];
+
+  /// Optional logger callback for diagnostic output without Flutter dependencies.
+  static void Function(String message)? logger;
 
   /// Validates that a file is an allowable packet capture before opening.
   static bool isValidPcapFile(String filePath) {
@@ -38,7 +39,7 @@ class SystemService {
         return true;
       }
     } catch (e) {
-      debugPrint('openFolder error: $e');
+      logger?.call('openFolder error: $e');
     }
     return false;
   }
@@ -48,7 +49,7 @@ class SystemService {
   static Future<bool> openInWireshark(String filePath) async {
     try {
       if (!isValidPcapFile(filePath)) {
-        debugPrint('Rejected opening file with non-pcap extension: $filePath');
+        logger?.call('Rejected opening file with non-pcap extension: $filePath');
         return false;
       }
 
@@ -77,13 +78,8 @@ class SystemService {
         return true;
       }
     } catch (e) {
-      debugPrint('openInWireshark error: $e');
+      logger?.call('openInWireshark error: $e');
     }
     return false;
-  }
-
-  /// Copies text to the system clipboard.
-  static Future<void> copyToClipboard(String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
   }
 }

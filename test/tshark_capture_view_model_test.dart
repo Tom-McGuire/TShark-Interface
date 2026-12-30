@@ -60,6 +60,7 @@ class FakeTSharkService extends TSharkService {
     required String tsharkPath,
     required CaptureConfig config,
     bool detached = false,
+    String? exactOutputPath,
     void Function(int exitCode)? onProcessExit,
   }) async {
     startCallCount++;
@@ -116,6 +117,7 @@ class FakeRemoteSshService extends RemoteSshService {
   Future<CaptureProcessResult> startRemoteCapture({
     required RemoteHost host,
     required CaptureConfig config,
+    String? exactRemoteOutputPath,
   }) async {
     return CaptureProcessResult(
       pid: 9988,

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dartssh2/dartssh2.dart';
-import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import '../models/active_capture_session.dart';
 import '../models/capture_config.dart';
@@ -55,10 +54,18 @@ class RemoteSessionCheckResult {
 }
 
 class RemoteSshService {
-  RemoteSshService({TSharkService? tsharkService})
-      : _tsharkService = tsharkService ?? TSharkService();
+  RemoteSshService({
+    TSharkService? tsharkService,
+    void Function(String message)? log,
+  }) : _tsharkService = tsharkService ?? TSharkService(log: log),
+       _log = log;
 
   final TSharkService _tsharkService;
+  final void Function(String message)? _log;
+
+  void _emitLog(String message) {
+    _log?.call(message);
+  }
 
   /// Escapes a single argument for POSIX shells (bash/sh) using single quotes.
   static String escapePosixArg(String arg) {
@@ -71,7 +78,6 @@ class RemoteSshService {
   }
 
   /// Expands a leading `~/` or `~\` prefix using `HOME` or `USERPROFILE`.
-  @visibleForTesting
   static String expandKeyPath(String rawPath) {
     final trimmed = rawPath.trim();
     if (trimmed.startsWith('~/') || trimmed.startsWith(r'~\')) {
@@ -88,7 +94,6 @@ class RemoteSshService {
   }
 
   /// Builds a PowerShell-safe remote execution command for Windows OpenSSH hosts.
-  @visibleForTesting
   static String buildWindowsExecCommand(String tsharkBin, List<String> args) {
     final psBin = escapePowerShellArg(tsharkBin);
     final psArgs = args.map(escapePowerShellArg).join(' ');
@@ -98,7 +103,6 @@ class RemoteSshService {
   }
 
   /// Builds the PowerShell status and size-check command for a Windows remote session.
-  @visibleForTesting
   static String buildWindowsStatusCommand(ActiveCaptureSession session) {
     final pid = session.pid;
     final String sizeCheck;
@@ -361,7 +365,7 @@ class RemoteSshService {
         interfaces: interfaces,
       );
     } catch (e) {
-      debugPrint('Remote testConnection error (${host.host}): $e');
+      _emitLog('Remote testConnection error (${host.host}): $e');
       return RemoteConnectionTestResult(
         success: false,
         detectedOs: host.osType == RemoteOsType.auto ? RemoteOsType.linux : host.osType,
@@ -398,6 +402,7 @@ class RemoteSshService {
   Future<CaptureProcessResult> startRemoteCapture({
     required RemoteHost host,
     required CaptureConfig config,
+    String? exactRemoteOutputPath,
   }) async {
     SSHClient? client;
     try {
@@ -405,23 +410,39 @@ class RemoteSshService {
       final os = await _detectOs(client, host);
       final tsharkBin = await _resolveTSharkBin(client, host, os);
 
-      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      var targetDir = config.outputDirectory.trim().isNotEmpty
-          ? config.outputDirectory.trim()
-          : host.defaultOutputDirectory.trim();
-      if (targetDir.isEmpty) {
-        targetDir = os == RemoteOsType.windows
-            ? r'C:\Temp\TSharkCaptures'
-            : '/tmp/tshark_captures';
-      }
+      late final String targetDir;
+      late final String fullRemoteOutputPath;
+      if (exactRemoteOutputPath != null &&
+          exactRemoteOutputPath.trim().isNotEmpty) {
+        fullRemoteOutputPath = exactRemoteOutputPath.trim();
+        final sepIdx = os == RemoteOsType.windows
+            ? fullRemoteOutputPath.lastIndexOf(RegExp(r'[\\/]'))
+            : fullRemoteOutputPath.lastIndexOf('/');
+        targetDir = sepIdx > 0
+            ? fullRemoteOutputPath.substring(0, sepIdx)
+            : (os == RemoteOsType.windows
+                ? r'C:\Temp\TSharkCaptures'
+                : '/tmp/tshark_captures');
+      } else {
+        final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+        var resolvedDir = config.outputDirectory.trim().isNotEmpty
+            ? config.outputDirectory.trim()
+            : host.defaultOutputDirectory.trim();
+        if (resolvedDir.isEmpty) {
+          resolvedDir = os == RemoteOsType.windows
+              ? r'C:\Temp\TSharkCaptures'
+              : '/tmp/tshark_captures';
+        }
 
-      if (config.createSubfolder || config.mode == CaptureMode.ringBuffer) {
-        targetDir = joinRemotePath(os, targetDir, 'Capture_$timestamp');
-      }
+        if (config.createSubfolder || config.mode == CaptureMode.ringBuffer) {
+          resolvedDir = joinRemotePath(os, resolvedDir, 'Capture_$timestamp');
+        }
+        targetDir = resolvedDir;
 
-      final sanitizedPrefix = TSharkService.sanitizeFilePrefix(config.filePrefix);
-      final filename = '${sanitizedPrefix}_$timestamp.pcapng';
-      final fullRemoteOutputPath = joinRemotePath(os, targetDir, filename);
+        final sanitizedPrefix = TSharkService.sanitizeFilePrefix(config.filePrefix);
+        final filename = '${sanitizedPrefix}_$timestamp.pcapng';
+        fullRemoteOutputPath = joinRemotePath(os, targetDir, filename);
+      }
 
       final args = _tsharkService.buildArguments(config, fullRemoteOutputPath);
       final startCmd = os == RemoteOsType.linux
@@ -522,7 +543,7 @@ class RemoteSshService {
         );
       }
     } catch (e) {
-      debugPrint('checkRemoteSessionStatus error (${host.host}): $e');
+      _emitLog('checkRemoteSessionStatus error (${host.host}): $e');
       return RemoteSessionCheckResult(
         isReachable: false,
         isAlive: false,
@@ -563,7 +584,7 @@ class RemoteSshService {
         return true;
       }
     } catch (e) {
-      debugPrint('stopRemoteCapture error (${host.host}): $e');
+      _emitLog('stopRemoteCapture error (${host.host}): $e');
       return false;
     } finally {
       await client?.disconnect();

@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:network_suite_shared/network_suite_shared.dart'
+import 'package:network_suite_shared/network_suite_shared_core.dart'
     show
         CaptureBinaryLocator,
         CapturePermissionResult,
@@ -33,12 +32,19 @@ class TSharkService {
   TSharkService({
     this.customTSharkPath,
     CaptureBinaryLocator? binaryLocator,
-  }) : _binaryLocator = binaryLocator ?? CaptureBinaryLocator();
+    void Function(String message)? log,
+  }) : _binaryLocator = binaryLocator ?? CaptureBinaryLocator(),
+       _logger = log;
 
   final String? customTSharkPath;
   final CaptureBinaryLocator _binaryLocator;
+  final void Function(String message)? _logger;
   List<String> _recentStderr = [];
   List<String> get recentStderr => List.unmodifiable(_recentStderr);
+
+  void _emitLog(String message) {
+    _logger?.call(message);
+  }
 
   /// Validates whether a given executable path is a genuine tshark binary.
   static bool isValidTSharkExecutable(String filePath) {
@@ -134,7 +140,9 @@ class TSharkService {
   }
 
   /// Discovers local host IPv4 addresses keyed by interface name (and lowercase name).
-  static Future<Map<String, List<String>>> getHostIpv4Map() async {
+  static Future<Map<String, List<String>>> getHostIpv4Map({
+    void Function(String message)? log,
+  }) async {
     try {
       final osInterfaces = await NetworkInterface.list(
         includeLoopback: true,
@@ -155,13 +163,14 @@ class TSharkService {
           entry.key: List.unmodifiable(entry.value),
       };
     } catch (e) {
-      debugPrint('getHostIpv4Map error: $e');
+      log?.call('getHostIpv4Map error: $e');
       return {};
     }
   }
 
   /// Instance wrapper around [getHostIpv4Map] to support test overrides.
-  Future<Map<String, List<String>>> fetchHostIpv4Map() => getHostIpv4Map();
+  Future<Map<String, List<String>>> fetchHostIpv4Map() =>
+      getHostIpv4Map(log: _logger);
 
   static String _normalizeInterfaceKey(String raw) {
     return raw
@@ -247,7 +256,7 @@ class TSharkService {
       final ipv4Map = await fetchHostIpv4Map();
       return enrichInterfacesWithIpv4(parsed, ipv4Map);
     } catch (e) {
-      debugPrint('getInterfaces error: $e');
+      _emitLog('getInterfaces error: $e');
       return [];
     }
   }
@@ -295,12 +304,11 @@ class TSharkService {
 
       case CaptureMode.packetCount:
         final limit = config.packetCountLimit > 0 ? config.packetCountLimit : 10000;
-        args.addAll([
-          '-c',
-          limit.toString(),
-          '-w',
-          fullOutputPath,
-        ]);
+        args.addAll(['-c', limit.toString()]);
+        if (config.durationSeconds != null && config.durationSeconds! > 0) {
+          args.addAll(['-a', 'duration:${config.durationSeconds}']);
+        }
+        args.addAll(['-w', fullOutputPath]);
         break;
 
       case CaptureMode.ringBuffer:
@@ -312,12 +320,11 @@ class TSharkService {
           args.addAll(['-b', 'duration:$seconds']);
         }
         final files = config.ringFilesCount > 1 ? config.ringFilesCount : 5;
-        args.addAll([
-          '-b',
-          'files:$files',
-          '-w',
-          fullOutputPath,
-        ]);
+        args.addAll(['-b', 'files:$files']);
+        if (config.durationSeconds != null && config.durationSeconds! > 0) {
+          args.addAll(['-a', 'duration:${config.durationSeconds}']);
+        }
+        args.addAll(['-w', fullOutputPath]);
         break;
     }
 
@@ -357,35 +364,48 @@ class TSharkService {
     required String tsharkPath,
     required CaptureConfig config,
     bool detached = false,
+    String? exactOutputPath,
     void Function(int exitCode)? onProcessExit,
   }) async {
     if (!isValidTSharkExecutable(tsharkPath)) {
       throw ArgumentError('Invalid or missing tshark executable: $tsharkPath');
     }
 
-    final now = DateTime.now();
-    final timestamp =
-        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_'
-        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
+    late final String targetDir;
+    late final String fullOutputPath;
+    if (exactOutputPath != null && exactOutputPath.trim().isNotEmpty) {
+      fullOutputPath = p.canonicalize(exactOutputPath.trim());
+      targetDir = p.dirname(fullOutputPath);
+      final dir = Directory(targetDir);
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
+    } else {
+      final now = DateTime.now();
+      final timestamp =
+          '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_'
+          '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
 
-    var targetDir = p.canonicalize(config.outputDirectory);
-    // Ring buffers and subfolder options isolate files into dedicated timestamped directories
-    if (config.createSubfolder || config.mode == CaptureMode.ringBuffer) {
-      targetDir = p.join(targetDir, 'Capture_$timestamp');
-    }
+      var resolvedDir = p.canonicalize(config.outputDirectory);
+      // Ring buffers and subfolder options isolate files into dedicated timestamped directories
+      if (config.createSubfolder || config.mode == CaptureMode.ringBuffer) {
+        resolvedDir = p.join(resolvedDir, 'Capture_$timestamp');
+      }
+      targetDir = resolvedDir;
 
-    final dir = Directory(targetDir);
-    if (!dir.existsSync()) {
-      dir.createSync(recursive: true);
-    }
+      final dir = Directory(targetDir);
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
 
-    final sanitizedPrefix = sanitizeFilePrefix(config.filePrefix);
-    final filename = '${sanitizedPrefix}_$timestamp.pcapng';
-    final fullOutputPath = p.canonicalize(p.join(targetDir, filename));
+      final sanitizedPrefix = sanitizeFilePrefix(config.filePrefix);
+      final filename = '${sanitizedPrefix}_$timestamp.pcapng';
+      fullOutputPath = p.canonicalize(p.join(targetDir, filename));
 
-    // Security check S1: verify path has not escaped targetDir
-    if (!p.isWithin(targetDir, fullOutputPath)) {
-      throw SecurityException('Target capture path is outside the designated capture folder');
+      // Security check S1: verify path has not escaped targetDir
+      if (!p.isWithin(targetDir, fullOutputPath)) {
+        throw SecurityException('Target capture path is outside the designated capture folder');
+      }
     }
 
     final args = buildArguments(config, fullOutputPath);
@@ -475,7 +495,7 @@ class TSharkService {
         return false;
       }
     } catch (e) {
-      debugPrint('isProcessAlive error: $e');
+      _emitLog('isProcessAlive error: $e');
       return false;
     }
   }
@@ -523,7 +543,7 @@ class TSharkService {
         return killRes.exitCode == 0;
       }
     } catch (e) {
-      debugPrint('stopCapture error: $e');
+      _emitLog('stopCapture error: $e');
       try {
         return Process.killPid(pid);
       } catch (_) {
@@ -553,7 +573,7 @@ class TSharkService {
         return total;
       }
     } catch (e) {
-      debugPrint('getCaptureSizeBytes error: $e');
+      _emitLog('getCaptureSizeBytes error: $e');
     }
     return 0;
   }
@@ -582,7 +602,7 @@ class TSharkService {
 
       return latestFile?.path;
     } catch (e) {
-      debugPrint('findLatestPcapFile error: $e');
+      _emitLog('findLatestPcapFile error: $e');
       return null;
     }
   }

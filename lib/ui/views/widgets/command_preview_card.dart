@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:tshark_interface/services/system_service.dart';
 import 'package:tshark_interface/ui/theme/app_theme.dart';
+import 'package:tshark_interface/ui/utils/clipboard_helper.dart';
 
 class CommandPreviewCard extends StatefulWidget {
   const CommandPreviewCard({
@@ -40,7 +40,7 @@ class _CommandPreviewCardState extends State<CommandPreviewCard> {
   }
 
   void _copy() async {
-    await SystemService.copyToClipboard(_displayCommand);
+    await ClipboardHelper.copy(_displayCommand);
     if (!mounted) return;
     setState(() => _copied = true);
     Future.delayed(const Duration(seconds: 2), () {

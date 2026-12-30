@@ -7,7 +7,7 @@ import 'package:tshark_interface/models/capture_history_item.dart';
 import 'package:tshark_interface/models/capture_preset.dart';
 import 'package:tshark_interface/models/remote_host.dart';
 import 'package:tshark_interface/services/suite_handoff_service.dart';
-import 'package:tshark_interface/services/system_service.dart';
+import 'package:tshark_interface/ui/utils/clipboard_helper.dart';
 import 'package:tshark_interface/ui/theme/app_theme.dart';
 import 'package:tshark_interface/ui/widgets/guided_tour_overlay.dart';
 import 'package:tshark_interface/view_models/tshark_capture_view_model.dart';
@@ -257,7 +257,7 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
     if (value == 'open_folder') {
       vm.openActiveDirectory();
     } else if (value == 'copy_cmd') {
-      SystemService.copyToClipboard(vm.previewCommandLine);
+      ClipboardHelper.copy(vm.previewCommandLine);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Command line copied to clipboard!'),
@@ -621,7 +621,7 @@ class _CaptureHomeScreenState extends State<CaptureHomeScreen> {
                   ),
                   onRemove: (item) => vm.removeHistoryItem(item),
                   onCopyPath: (item) {
-                    SystemService.copyToClipboard(item.filePath);
+                    ClipboardHelper.copy(item.filePath);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Copied remote path: ${item.filePath}'),
